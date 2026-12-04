@@ -30,6 +30,15 @@
       <form id="generator" class="panel controls">
         <fieldset id="settings">
           <legend class="section-title">② 音声を生成する</legend>
+          <div class="frequency-control">
+            <label class="frequency-instruction" for="center">基準周波数を調整してください</label>
+            <div class="frequency-input"><input id="center" name="center" type="number" min="120" max="11900" step="1" value="5000" required inputmode="numeric"><span>Hz</span></div>
+            <input id="center-range" class="range" aria-label="基準周波数を調整" type="range" min="120" max="11900" step="1" value="5000">
+            <div class="range-labels"><span id="frequency-min">120 Hz</span><span id="frequency-max">11,900 Hz</span></div>
+            <p class="field-note" id="band-note">帯域幅200Hz固定 · 4900〜5100 Hzの音を生成します。</p>
+            <p class="field-note" id="tone-note" hidden>5000 Hzの小さな音を、穏やかな和音に重ねます。</p>
+          </div>
+
           <div class="mode-options">
             <div class="mode-card">
               <label class="mode-choice"><input type="radio" name="mode" value="noise" checked><span><strong>狭帯域ノイズ</strong><small>指定した帯域の、さらさらした音</small></span></label>
@@ -42,13 +51,6 @@
               <label class="mode-choice"><input type="radio" name="mode" value="ambient"><span><strong>アンビエント＋高音</strong><small>穏やかな和音に、基準周波数の音を重ねる</small></span></label>
             </div>
           </div>
-
-          <div class="frequency-heading"><label for="center">基準周波数</label><div class="frequency-input"><input id="center" name="center" type="number" min="120" max="11900" step="1" value="5000" required inputmode="numeric"><span>Hz</span></div></div>
-          <input id="center-range" class="range" aria-label="基準周波数を調整" type="range" min="120" max="11900" step="1" value="5000">
-          <div class="range-labels"><span id="frequency-min">120 Hz</span><span id="frequency-max">11,900 Hz</span></div>
-
-          <p class="field-note" id="band-note">帯域幅200Hz固定 · 4900〜5100 Hzの音を生成します。</p>
-          <p class="field-note" id="tone-note" hidden>5000 Hzの小さな音を、穏やかな和音に重ねます。</p>
 
           <div class="bottom-fields">
             <div class="fixed-setting"><span>音の長さ</span><strong>3分（固定）</strong></div>
