@@ -4,21 +4,21 @@
   const sampleRate = 48000;
   const blockSize = 65536;
   const hopSize = blockSize / 2;
+  const noiseWidth = 200;
+  const frequencyLimits = {
+    noise: { min: 120, max: 11900 },
+    ambient: { min: 100, max: 12000 },
+  };
 
   function validate(input) {
-    const center = Number(input.center);
-    const width = Number(input.width);
-    const duration = Number(input.duration);
-    if (!Number.isFinite(center) || center < 100 || center > 12000) {
-      throw new Error('基準周波数は100〜12,000Hzで指定してください。');
-    }
-    if (!Number.isFinite(width) || width < 20 || width > 2000) {
-      throw new Error('帯域幅は20〜2,000Hzで指定してください。');
-    }
-    if (!Number.isInteger(duration) || duration < 5 || duration > 300) {
-      throw new Error('長さは5〜300秒で指定してください。');
-    }
     if (!['noise', 'ambient'].includes(input.mode)) throw new Error('音の種類を選んでください。');
+    const center = Number(input.center);
+    const width = noiseWidth;
+    const duration = 180;
+    const limits = frequencyLimits[input.mode];
+    if (!Number.isFinite(center) || center < limits.min || center > limits.max) {
+      throw new Error(`基準周波数は${limits.min.toLocaleString('en-US')}〜${limits.max.toLocaleString('en-US')}Hzで指定してください。`);
+    }
     if (!['wav', 'mp3'].includes(input.format)) throw new Error('保存形式を選んでください。');
     return {
       center, width, duration, mode: input.mode, format: input.format,
@@ -166,8 +166,7 @@
     return [left, right];
   }
 
-  function render(input, progress = () => {}) {
-    const settings = validate(input);
+  function synthesize(settings, progress = () => {}) {
     const channels = settings.mode === 'ambient' ? 2 : 1;
     const frames = settings.duration * sampleRate;
     const pcm = new Int16Array(frames * channels);
@@ -198,6 +197,16 @@
     return { pcm, channels, sampleRate, settings };
   }
 
+  function render(input, progress) {
+    return synthesize(validate(input), progress);
+  }
+
+  function renderPreview(input) {
+    const settings = validate(input);
+    if (settings.mode !== 'noise') throw new Error('試聴は狭帯域ノイズで利用できます。');
+    return synthesize({ ...settings, duration: 10 });
+  }
+
   function wavBytes(pcm, channels) {
     const bytes = new ArrayBuffer(44 + pcm.length * 2);
     const view = new DataView(bytes);
@@ -221,5 +230,5 @@
     return bytes;
   }
 
-  globalThis.NoiseEngine = { validate, render, wavBytes };
+  globalThis.NoiseEngine = { validate, render, renderPreview, wavBytes, frequencyLimits };
 })();

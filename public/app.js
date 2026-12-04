@@ -3,9 +3,6 @@ const form = document.getElementById('generator');
 const settingsFields = document.getElementById('settings');
 const center = document.getElementById('center');
 const centerRange = document.getElementById('center-range');
-const width = document.getElementById('width');
-const widthRange = document.getElementById('width-range');
-const duration = document.getElementById('duration');
 const format = document.getElementById('format');
 const statusText = document.getElementById('status');
 const progress = document.getElementById('progress');
@@ -16,12 +13,104 @@ const download = document.getElementById('download');
 const errorText = document.getElementById('form-error');
 const volume = document.getElementById('volume');
 const canvas = document.getElementById('spectrum');
+const previewButton = document.getElementById('preview');
+const previewStatus = document.getElementById('preview-status');
 let worker = null;
 let audioURL = null;
+let previewWorker = null;
+let previewContext = null;
+let previewSource = null;
+let previewGain = null;
+let previewRequest = 0;
+
+function stopPreview() {
+  previewRequest++;
+  if (previewWorker) previewWorker.terminate();
+  previewWorker = null;
+  if (previewSource) {
+    previewGain.gain.setTargetAtTime(0, previewContext.currentTime, 0.015);
+    previewSource.stop(previewContext.currentTime + 0.08);
+    previewSource = null;
+    previewGain = null;
+  }
+  previewButton.textContent = 'ノイズを10秒試聴';
+  previewButton.setAttribute('aria-pressed', 'false');
+  previewStatus.textContent = '';
+}
+
+previewButton.addEventListener('click', async () => {
+  if (previewButton.getAttribute('aria-pressed') === 'true') {
+    stopPreview();
+    previewStatus.textContent = '試聴を停止しました。';
+    return;
+  }
+  stopPreview();
+  const request = previewRequest;
+  try {
+    const settings = readSettings();
+    player.pause();
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) throw new Error('このブラウザは試聴に対応していません。');
+    if (!previewContext) previewContext = new AudioContextClass();
+    previewButton.textContent = '試聴を止める';
+    previewButton.setAttribute('aria-pressed', 'true');
+    previewStatus.textContent = '試聴用のノイズを準備しています…';
+    await previewContext.resume();
+    if (request !== previewRequest) return;
+    previewWorker = new Worker('./worker.js');
+    previewWorker.onerror = () => {
+      if (request !== previewRequest) return;
+      stopPreview();
+      previewStatus.textContent = '試聴を開始できませんでした。再度お試しください。';
+    };
+    previewWorker.onmessage = ({ data }) => {
+      if (request !== previewRequest) return;
+      if (data.type === 'error') {
+        stopPreview();
+        previewStatus.textContent = data.message;
+      } else if (data.type === 'preview') {
+        previewWorker.terminate();
+        previewWorker = null;
+        try {
+          const buffer = previewContext.createBuffer(1, data.samples.length, data.sampleRate);
+          buffer.copyToChannel(data.samples, 0);
+          const source = previewContext.createBufferSource();
+          const gain = previewContext.createGain();
+          source.buffer = buffer;
+          gain.gain.value = Number(volume.value) / 100;
+          source.connect(gain).connect(previewContext.destination);
+          previewSource = source;
+          previewGain = gain;
+          source.onended = () => {
+            source.disconnect();
+            gain.disconnect();
+            if (previewSource === source) {
+              previewSource = null;
+              previewGain = null;
+              previewButton.textContent = 'ノイズを10秒試聴';
+              previewButton.setAttribute('aria-pressed', 'false');
+              previewStatus.textContent = '試聴が終了しました。';
+            }
+          };
+          source.start();
+          previewStatus.textContent = `${settings.low}〜${settings.high}Hzのノイズを10秒間再生しています。`;
+        } catch (error) {
+          stopPreview();
+          previewStatus.textContent = '音の再生を開始できませんでした。再度お試しください。';
+        }
+      }
+    };
+    previewWorker.postMessage({ ...settings, task: 'preview' });
+  } catch (error) {
+    if (request !== previewRequest) return;
+    stopPreview();
+    previewStatus.textContent = error.message;
+  }
+});
 
 function readSettings() {
   return NoiseEngine.validate({
-    center: center.value, width: width.value, duration: duration.value,
+    center: center.value,
     mode: form.elements.mode.value, format: format.value,
   });
 }
@@ -86,14 +175,16 @@ function drawSpectrum(settings) {
 }
 
 function updateSettings() {
+  stopPreview();
   clearResult();
   errorText.hidden = true;
   try {
     const settings = readSettings();
     const isNoise = settings.mode === 'noise';
-    document.getElementById('width-control').hidden = !isNoise;
+    document.getElementById('preview-controls').hidden = !isNoise;
+    document.getElementById('band-note').hidden = !isNoise;
     document.getElementById('tone-note').hidden = isNoise;
-    document.getElementById('band-note').textContent = `${settings.low}〜${settings.high} Hzの範囲で音を生成します。`;
+    document.getElementById('band-note').textContent = `帯域幅200Hz固定 · ${settings.low}〜${settings.high} Hzの音を生成します。`;
     document.getElementById('tone-note').textContent = `${settings.center} Hzの小さな音を、穏やかな和音に重ねます。`;
     document.getElementById('sound-mode').textContent = isNoise ? '狭帯域ノイズ' : 'アンビエント＋高音';
     document.getElementById('sound-band').replaceChildren(
@@ -101,24 +192,36 @@ function updateSettings() {
       Object.assign(document.createElement('small'), { textContent: 'Hz' }),
     );
     document.getElementById('format-label').textContent = settings.format.toUpperCase();
-    statusText.textContent = '設定を選んで「音声を生成する」を押してください。';
+    statusText.textContent = '音声を生成すると、ここに再生ボタンが表示されます。';
     drawSpectrum(settings);
   } catch (error) {
     statusText.textContent = error.message;
   }
 }
 
-for (const [number, slider] of [[center, centerRange], [width, widthRange]]) {
-  number.addEventListener('input', () => {
-    if (number.validity.valid) slider.value = number.value;
-    updateSettings();
-  });
-  slider.addEventListener('input', () => {
-    number.value = slider.value;
+center.addEventListener('input', () => {
+  if (center.validity.valid) centerRange.value = center.value;
+  updateSettings();
+});
+centerRange.addEventListener('input', () => {
+  center.value = centerRange.value;
+  updateSettings();
+});
+for (const input of form.querySelectorAll('input[type=radio]')) {
+  input.addEventListener('change', () => {
+    const limits = NoiseEngine.frequencyLimits[form.elements.mode.value];
+    for (const control of [center, centerRange]) {
+      control.min = limits.min;
+      control.max = limits.max;
+    }
+    center.value = Math.max(limits.min, Math.min(limits.max, Number(center.value)));
+    centerRange.value = center.value;
+    document.getElementById('frequency-min').textContent = `${limits.min.toLocaleString('en-US')} Hz`;
+    document.getElementById('frequency-max').textContent = `${limits.max.toLocaleString('en-US')} Hz`;
     updateSettings();
   });
 }
-for (const input of form.querySelectorAll('input[type=radio], select')) {
+for (const input of form.querySelectorAll('select')) {
   input.addEventListener('change', updateSettings);
 }
 
@@ -141,6 +244,7 @@ function showError(message) {
 form.addEventListener('submit', event => {
   event.preventDefault();
   if (worker) return;
+  stopPreview();
   let settings;
   try { settings = readSettings(); }
   catch (error) { showError(error.message); return; }
@@ -173,7 +277,7 @@ form.addEventListener('submit', event => {
       download.href = audioURL;
       download.download = name;
       download.textContent = `${settings.format.toUpperCase()}をダウンロード`;
-      document.getElementById('file-info').textContent = `${settings.duration}秒 · ${(data.blob.size / 1e6).toFixed(1)} MB · ${settings.mode === 'noise' ? 'モノラル' : 'ステレオ'}`;
+      document.getElementById('file-info').textContent = `3分 · ${(data.blob.size / 1e6).toFixed(1)} MB · ${settings.mode === 'noise' ? 'モノラル' : 'ステレオ'}`;
       result.hidden = false;
       statusText.textContent = 'できました。小さい音量で試聴してから保存できます。';
     }
@@ -188,15 +292,21 @@ cancel.addEventListener('click', () => {
 volume.addEventListener('input', () => {
   player.volume = Number(volume.value) / 100;
   document.getElementById('volume-value').value = `${volume.value}%`;
+  if (previewGain) previewGain.gain.setTargetAtTime(Number(volume.value) / 100, previewContext.currentTime, 0.015);
 });
 player.addEventListener('volumechange', () => {
   volume.value = Math.round(player.volume * 100);
   document.getElementById('volume-value').value = `${volume.value}%`;
+  if (previewGain) previewGain.gain.setTargetAtTime(player.volume, previewContext.currentTime, 0.015);
 });
+player.addEventListener('play', stopPreview);
 window.addEventListener('pagehide', () => {
+  stopPreview();
+  if (previewContext) previewContext.close();
+  previewContext = null;
   finishWork();
   clearResult();
-  statusText.textContent = '設定を選んで「音声を生成する」を押してください。';
+  statusText.textContent = '音声を生成すると、ここに再生ボタンが表示されます。';
 });
 player.volume = 0.1;
 updateSettings();

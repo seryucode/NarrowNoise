@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0d171b">
   <meta name="description" content="ブラウザで狭帯域ノイズや穏やかなアンビエントを生成。周波数を調整して試聴し、WAV・MP3で保存できます。">
-  <title>NarrowNoise — 自分に合う音をつくる</title>
+  <title>NarrowNoise — 耳鳴り対策の音づくり</title>
   <link rel="stylesheet" href="./style.css">
   <script src="./engine.js" defer></script>
   <script src="./app.js" defer></script>
@@ -17,33 +17,37 @@
   </header>
   <main class="wrap">
     <section class="intro">
-      <p class="eyebrow">音を選ぶ。調整する。持ち歩く。</p>
-      <h1>自分に合う音を、<br><span>自分のペースで。</span></h1>
+      <h1>耳鳴り対策の音づくり</h1>
       <p class="intro-copy">周波数を調整して、耳鳴りが気になるときのBGMをつくれます。<br class="desktop-break">ブラウザで生成して、そのまま試聴・保存できます。</p>
+    </section>
+
+    <section class="reference-card">
+      <div><h2>① 耳鳴りに近い周波数を探す</h2><p>外部の無料ツールで音の高さの目安を調べ、見つけた周波数を下の「基準周波数」に入力してください。</p></div>
+      <a href="https://www.checkhearing.org/tinnitusmatching.php" target="_blank" rel="noopener noreferrer">Check Hearing · Tinnitus Matching<span class="external-note">外部サイトを開く</span></a>
     </section>
 
     <div class="studio">
       <form id="generator" class="panel controls">
         <fieldset id="settings">
-          <legend class="section-title">音をつくる</legend>
+          <legend class="section-title">② 音声を生成する</legend>
           <div class="mode-options">
             <label class="mode-card"><input type="radio" name="mode" value="noise" checked><span><strong>狭帯域ノイズ</strong><small>指定した帯域の、さらさらした音</small></span></label>
             <label class="mode-card"><input type="radio" name="mode" value="ambient"><span><strong>アンビエント＋高音</strong><small>穏やかな和音に、基準周波数の音を重ねる</small></span></label>
           </div>
 
-          <div class="frequency-heading"><label for="center">基準周波数</label><div class="frequency-input"><input id="center" name="center" type="number" min="100" max="12000" step="1" value="5000" required inputmode="numeric"><span>Hz</span></div></div>
-          <input id="center-range" class="range" aria-label="基準周波数を調整" type="range" min="100" max="12000" step="1" value="5000">
-          <div class="range-labels"><span>100 Hz</span><span>12,000 Hz</span></div>
+          <div class="frequency-heading"><label for="center">基準周波数</label><div class="frequency-input"><input id="center" name="center" type="number" min="120" max="11900" step="1" value="5000" required inputmode="numeric"><span>Hz</span></div></div>
+          <input id="center-range" class="range" aria-label="基準周波数を調整" type="range" min="120" max="11900" step="1" value="5000">
+          <div class="range-labels"><span id="frequency-min">120 Hz</span><span id="frequency-max">11,900 Hz</span></div>
 
-          <div id="width-control" class="width-control">
-            <div class="field-row"><label for="width">帯域幅</label><div class="number-with-unit"><input id="width" name="width" type="number" min="20" max="2000" step="1" value="200" required inputmode="numeric"><span>Hz</span></div></div>
-            <input id="width-range" class="range" aria-label="帯域幅を調整" type="range" min="20" max="2000" step="1" value="200">
-            <p class="field-note" id="band-note">4900〜5100 Hzの範囲で音を生成します。</p>
+          <p class="field-note" id="band-note">帯域幅200Hz固定 · 4900〜5100 Hzの音を生成します。</p>
+          <div id="preview-controls" class="preview-controls">
+            <button id="preview" class="secondary" type="button" aria-pressed="false">ノイズを10秒試聴</button>
+            <p id="preview-status" class="field-note" role="status" aria-live="polite"></p>
           </div>
           <p class="field-note" id="tone-note" hidden>5000 Hzの小さな音を、穏やかな和音に重ねます。</p>
 
           <div class="bottom-fields">
-            <div><label for="duration">音の長さ</label><select id="duration" name="duration"><option value="30">30秒</option><option value="60">1分</option><option value="180" selected>3分</option><option value="300">5分</option></select></div>
+            <div class="fixed-setting"><span>音の長さ</span><strong>3分（固定）</strong></div>
             <div><label for="format">保存形式</label><select id="format" name="format"><option value="mp3" selected>MP3 · コンパクト</option><option value="wav">WAV · 非圧縮</option></select></div>
           </div>
           <button class="primary" id="generate" type="submit">音声を生成する</button>
@@ -53,15 +57,15 @@
       </form>
 
       <section class="panel listening" aria-labelledby="listen-title">
-        <div class="listen-heading"><h2 id="listen-title">試聴と保存</h2><span id="format-label">MP3</span></div>
+        <div class="listen-heading"><h2 id="listen-title">生成した音を再生・保存</h2><span id="format-label">MP3</span></div>
         <div class="spectrum"><canvas id="spectrum" width="900" height="380" aria-label="生成する音の周波数帯域"></canvas><div class="spectrum-axis" aria-hidden="true"><span>0</span><span>6,000</span><span>12,000 Hz</span></div></div>
         <div class="sound-description"><span id="sound-mode">狭帯域ノイズ</span><strong id="sound-band">4900–5100 <small>Hz</small></strong></div>
         <div class="output-area">
-          <p id="status" role="status" aria-live="polite">設定を選んで「音声を生成する」を押してください。</p>
+          <label class="volume-label" for="volume">再生音量 <output id="volume-value" for="volume">10%</output></label>
+          <input id="volume" class="range" type="range" min="0" max="100" value="10">
+          <p id="status" role="status" aria-live="polite">音声を生成すると、ここに再生ボタンが表示されます。</p>
           <progress id="progress" max="1" value="0" hidden aria-label="音声の生成進捗"></progress>
           <div id="result" hidden>
-            <label class="volume-label" for="volume">試聴音量 <output id="volume-value" for="volume">10%</output></label>
-            <input id="volume" class="range" type="range" min="0" max="100" value="10">
             <audio id="player" controls preload="metadata" aria-label="生成した音声の試聴"></audio>
             <a class="download" id="download">MP3をダウンロード</a>
             <p class="file-info" id="file-info"></p>
@@ -71,15 +75,10 @@
       </section>
     </div>
 
-    <section class="reference-card">
-      <div><h2>耳鳴りに近い周波数を探したいときに</h2><p>外部の無料ツールで、音の高さの目安を調べられます。</p></div>
-      <a href="https://www.checkhearing.org/tinnitusmatching.php" target="_blank" rel="noopener noreferrer">Check Hearing · Tinnitus Matching<span class="external-note">外部サイトを開く</span></a>
-    </section>
-
     <section class="methods" id="methods" aria-labelledby="methods-title">
       <div class="methods-heading"><p class="eyebrow">技術情報</p><h2 id="methods-title">音の生成方法</h2><p>実装の確認や研究上の検討に向けて、信号処理と出力条件を記載しています。</p></div>
       <details open><summary>狭帯域ノイズの合成</summary><div class="method-body">
-        <p>サンプリング周波数48,000Hz、FFT長65,536点（約1.365秒、周波数間隔約0.732Hz）のブロック単位で合成します。基準周波数を f₀、帯域幅を B とすると、通過帯域は max(20, f₀ − B/2) 〜 min(12000, f₀ ＋ B/2) Hzです。上限・下限にかかる場合は帯域が非対称になります。</p>
+        <p>サンプリング周波数48,000Hz、FFT長65,536点（約1.365秒、周波数間隔約0.732Hz）のブロック単位で合成します。帯域幅は200Hz固定で、基準周波数 f₀ に対する通過帯域は f₀ − 100 〜 f₀ ＋ 100 Hzです。ノイズの基準周波数は120〜11,900Hzとし、200Hzの帯域全体を20〜12,000Hzに収めます。</p>
         <p>帯域内の各周波数ビンの実部・虚部に独立な標準正規乱数を与え、共役対称なスペクトルを作ります。正規乱数は Math.random() を用いたBox–Muller法で生成します。帯域外のビンは0です。両端では、それぞれ min(8Hz, 実際の帯域幅/4) の幅にわたり sin²(πx/2) のテーパーを適用します。ここで x は帯域端からの距離をテーパー幅で割り、0〜1に制限した値です。</p>
         <p>逆FFTで時間波形に変換し、窓掛け前の各ブロックのRMSを−30dBFSに調整します。sin(πn/65536) の窓（平方根Hann窓に相当）を掛け、32,768サンプルのホップ長で50%重ね合わせます。独立な乱数ブロックを継続して生成し、時間とともに新しい波形が続きます。</p>
         <p>重ね合わせ・窓掛け・フェード・16bit量子化により、完成ファイルには帯域外成分がわずかに生じます。−30dBFSは各ブロックの調整目標で、完成音声のRMSは乱数とフェードの影響で変動します。乱数シードは保存していないため、同じ設定でも生成ごとに波形は変わります。</p>
@@ -89,9 +88,9 @@
         <p>高音は基準周波数の正弦波で、フェード前のRMSは−45dBFSです。左右に同じ高音を加えます。和音の各音の基音ピーク振幅は0.022、旋律は0.018を基準とし、包絡とパンを適用します。音楽全体のRMSを一定値にそろえる処理は行わず、和音の重なりによって音量が変化します。</p>
       </div></details>
       <details><summary>出力形式・音量・計算場所</summary><div class="method-body">
-        <p>生成とエンコードはWeb Worker内で実行します。音声や設定をサーバーへ送信する処理はなく、マイクも使用しません。生成した音を再生するには、利用者による再生操作が必要です。試聴音量の初期値は10%で、保存ファイルの音量はこのスライダーに影響されません。</p>
+        <p>生成とエンコードはWeb Worker内で実行します。ノイズの試聴は、選択した基準周波数・200Hzの帯域幅で10秒の波形を合成し、ボタン操作後にWeb Audio APIで再生します。試聴時の開始・終了フェードは各10/3秒です。保存用の3分音源には新しい乱数を使用します。音声や設定をサーバーへ送信する処理はなく、マイクも使用しません。再生音量の初期値は10%で、このスライダーは試聴と生成後の再生に共通して適用します。保存ファイルのデジタル音量は前述の信号生成条件で決まります。</p>
         <p>開始・終了には8秒のsin²フェードを適用します。WAVは48kHz・16bit PCM、ノイズはモノラル、アンビエントはステレオです。量子化前にサンプルを−1〜1に制限します。MP3は同じPCM波形をlamejs 1.2.1で320kbps CBRにエンコードします。MP3圧縮によってスペクトルと波形が変わるため、周波数成分の解析にはWAVを推奨します。</p>
-        <p>基準周波数は100〜12,000Hz、帯域幅は20〜2,000Hz、長さは30秒〜5分から選べます。12,000Hzは設計上の周波数制限です。耳に届く実際の音圧は、再生機器・OS音量・イヤホンなどによって変わります。臨床的な有効性・安全性の評価は未実施です。利用者ごとの聴力や耳鳴りの状態については医療機関にご相談ください。</p>
+        <p>ノイズの基準周波数は120〜11,900Hz、アンビエントに重ねる高音は100〜12,000Hzから選べます。音の種類の切り替え時に範囲外となる値は、その種類の上限または下限に調整します。長さは3分（180秒）固定です。12,000Hzは設計上の周波数制限です。耳に届く実際の音圧は、再生機器・OS音量・イヤホンなどによって変わります。臨床的な有効性・安全性の評価は未実施です。利用者ごとの聴力や耳鳴りの状態については医療機関にご相談ください。</p>
         <p><a href="https://github.com/seryucode/NarrowNoise" target="_blank" rel="noopener noreferrer">GitHubで実装を確認する</a> · <a href="./engine.js">信号生成コード</a></p>
       </div></details>
     </section>

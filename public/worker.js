@@ -3,6 +3,12 @@ importScripts('./engine.js');
 self.onmessage = ({ data }) => {
   try {
     const settings = NoiseEngine.validate(data);
+    if (data.task === 'preview') {
+      const rendered = NoiseEngine.renderPreview(settings);
+      const samples = Float32Array.from(rendered.pcm, sample => sample / 32768);
+      self.postMessage({ type: 'preview', samples, sampleRate: rendered.sampleRate }, [samples.buffer]);
+      return;
+    }
     const encodedMP3 = settings.format === 'mp3';
     const rendered = NoiseEngine.render(settings, value => {
       self.postMessage({ type: 'progress', value: value * (encodedMP3 ? 0.8 : 0.95) });
