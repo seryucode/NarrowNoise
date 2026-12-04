@@ -67,7 +67,8 @@
         <div class="sound-description"><span id="sound-mode">狭帯域ノイズ</span><strong id="sound-band">4900–5100 <small>Hz</small></strong></div>
         <div class="output-area">
           <label class="volume-label" for="volume">再生音量 <output id="volume-value" for="volume">10%</output></label>
-          <input id="volume" class="range" type="range" min="0" max="100" value="10">
+          <input id="volume" class="range" type="range" min="0" max="100" value="10" aria-describedby="volume-note">
+          <p id="volume-note" class="volume-note">再生音量は試聴・ブラウザ内再生に適用されます。保存するWAV・MP3の音量には影響しません。</p>
           <p id="status" role="status" aria-live="polite"></p>
           <progress id="progress" max="1" value="0" hidden aria-label="音声の生成進捗"></progress>
           <div id="result" hidden>
