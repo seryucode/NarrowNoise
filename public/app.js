@@ -33,7 +33,7 @@ function stopPreview() {
     previewSource = null;
     previewGain = null;
   }
-  previewButton.textContent = 'ノイズを10秒試聴';
+  previewButton.textContent = 'ノイズを10秒間試聴';
   previewButton.setAttribute('aria-pressed', 'false');
   previewStatus.textContent = '';
 }
@@ -87,7 +87,7 @@ previewButton.addEventListener('click', async () => {
             if (previewSource === source) {
               previewSource = null;
               previewGain = null;
-              previewButton.textContent = 'ノイズを10秒試聴';
+              previewButton.textContent = 'ノイズを10秒間試聴';
               previewButton.setAttribute('aria-pressed', 'false');
               previewStatus.textContent = '試聴が終了しました。';
             }
@@ -191,8 +191,7 @@ function updateSettings() {
       document.createTextNode(isNoise ? `${settings.low}–${settings.high} ` : `${settings.center} `),
       Object.assign(document.createElement('small'), { textContent: 'Hz' }),
     );
-    document.getElementById('format-label').textContent = settings.format.toUpperCase();
-    statusText.textContent = '音声を生成すると、ここに再生ボタンが表示されます。';
+    statusText.textContent = '';
     drawSpectrum(settings);
   } catch (error) {
     statusText.textContent = error.message;
@@ -306,7 +305,7 @@ window.addEventListener('pagehide', () => {
   previewContext = null;
   finishWork();
   clearResult();
-  statusText.textContent = '音声を生成すると、ここに再生ボタンが表示されます。';
+  statusText.textContent = '';
 });
 player.volume = 0.1;
 updateSettings();
